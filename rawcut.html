@@ -2731,7 +2731,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 
 /* ============================ CONFIG ============================ */
 const CONFIG = {
-  version: 'v4.0',
+  version: 'v4.0.1',
   speed:   { enabled: true, factor: 1.1 },              // pitch korunur (WSOLA)
   silence: { enabled: true, thresholdDb: -38, minSilenceSec: 0.45, padSec: 0.12, hopMs: 20, minKeepSec: 0.3 },
   split:   { enabled: true, partSec: 60, partLabel: true },
@@ -3053,7 +3053,7 @@ async function demuxTracks(file, { onReady, onVideoSamples, onAudioSamples, onPr
   mp4file.onReady = i => {
     info = i;
     vTrack = i.videoTracks[0] || null;
-    aTrack = i.audioTracks[0] || null;
+    aTrack = pickAudioTrack(i);
     if (onVideoSamples && vTrack) mp4file.setExtractionOptions(vTrack.id, 'v', { nbSamples: 120 });
     if (onAudioSamples && aTrack) mp4file.setExtractionOptions(aTrack.id, 'a', { nbSamples: 400 });
     mp4file.start();
@@ -3098,7 +3098,7 @@ async function probeSparse(file) {
   mp4file.onError = () => {};
   const dec = { frame: null, d: null };
   mp4file.onReady = i => {
-    header = { info: i, vTrack: i.videoTracks[0] || null, aTrack: i.audioTracks[0] || null, mp4file };
+    header = { info: i, vTrack: i.videoTracks[0] || null, aTrack: pickAudioTrack(i), mp4file };
     if (header.vTrack) {
       mp4file.setExtractionOptions(header.vTrack.id, 'v', { nbSamples: 30 });
       mp4file.start();
@@ -3197,6 +3197,7 @@ async function probeFileSequential(file, onProgress) {
    Yalnız ses izini çözer, 20 ms pencerelerle RMS çıkarır.
    1 saatlik video için bile RMS dizisi ~1 MB. */
 function pcmFromAudioData(ad) {
+  if (ad._planes) return ad._planes; // tarayıcının kendi çözücüsünden gelen hazır PCM
   const ch = ad.numberOfChannels, n = ad.numberOfFrames;
   const out = [];
   const fmt = ad.format || 'f32-planar';
@@ -3228,12 +3229,107 @@ function pcmFromAudioData(ad) {
   return out;
 }
 
+/* ===================== DAYANIKLI SES ÇÖZÜCÜ =====================
+   iPhone "AudioDecoder is not configured" hatası: Safari yapılandırmayı önce
+   kabul edip SONRA (asenkron) reddediyor, çözücü kapanıyor, sıradaki decode()
+   patlıyor ve bütün iş duruyordu. Artık:
+   1) olası ayarlar gerçek paketlerle DENENİR, çalışan seçilir;
+   2) yolda ölen çözücü aynı ayarla yeniden kurulur;
+   3) hiçbiri olmazsa dosyanın sesi tarayıcının kendi çözücüsüne verilir;
+   4) o da olmazsa anlaşılır mesaj — video işi durmaz. */
+function pickAudioTrack(info) {
+  const l = info.audioTracks || [];
+  const iyi = c => /^mp4a\.40/i.test(c || '') ? 0 : /^(mp4a|opus|mp3)/i.test(c || '') ? 1 : 2;
+  return l.slice().sort((a, b) => iyi(a.codec) - iyi(b.codec))[0] || null; // iPhone uzamsal ses + AAC: AAC'yi al
+}
+const FALLBACK_AUDIO_MAX_MB = 300;
+class SafeAudioDecoder {
+  constructor(header, file, { output, error }) {
+    Object.assign(this, { header, file, output, error, dec: null, cfg: null, ready: false, dead: false, whole: false, restarts: 0, closed: false });
+  }
+  get state() { return this.dec ? this.dec.state : 'unconfigured'; }
+  get decodeQueueSize() { return this.dec ? this.dec.decodeQueueSize : 0; }
+  addEventListener(...a) { this.dec?.addEventListener?.(...a); }
+  removeEventListener(...a) { this.dec?.removeEventListener?.(...a); }
+  _chunk(s) {
+    return new EncodedAudioChunk({ type: 'key', timestamp: Math.round(1e6 * s.cts / s.timescale),
+      duration: Math.round(1e6 * s.duration / s.timescale), data: s.data });
+  }
+  _candidates() {
+    const a = this.header.aTrack, codec = a.codec || '', sr = a.audio.sample_rate, ch = a.audio.channel_count || 2;
+    const out = [], add = (c, r, n, d) => out.push({ codec: c, sampleRate: r, numberOfChannels: n, ...(d ? { description: d } : {}) });
+    if (/^mp4a\.(6b|69)/i.test(codec)) { add('mp3', sr, ch); add(codec, sr, ch); return out; } // MP4 içinde MP3
+    let desc = null; try { desc = audioDescription(this.header.mp4file, a.id); } catch (e) {}
+    add(codec, sr, ch, desc);
+    if (/^mp4a/i.test(codec)) {
+      add('mp4a.40.2', sr, ch, desc);
+      add('mp4a.40.2', sr, ch, synthAacAsc(sr, ch));
+      add('mp4a.40.5', sr, ch, desc);
+      if (sr <= 24000) add('mp4a.40.5', sr * 2, ch, desc);
+    }
+    return out;
+  }
+  async _try(cfg, samples) {
+    let n = 0, bad = false, d = null;
+    try {
+      if (AudioDecoder.isConfigSupported) { const r = await AudioDecoder.isConfigSupported(cfg); if (!r.supported) return false; }
+      d = new AudioDecoder({ output: ad => { n++; ad.close(); }, error: () => { bad = true; } });
+      d.configure(cfg);
+      for (const s of samples.slice(0, 12)) d.decode(this._chunk(s));
+      await Promise.race([d.flush(), sleep(4000)]);
+    } catch (e) { bad = true; }
+    try { d?.close(); } catch (e) {}
+    return n > 0 && !bad;
+  }
+  _open() {
+    this.dec = new AudioDecoder({ output: this.output, error: e => { this.lastErr = e; console.warn('ses çözücü', e); } });
+    this.dec.configure(this.cfg);
+  }
+  async _init(samples) {
+    this.ready = true;
+    if (typeof AudioDecoder !== 'undefined') {
+      for (const cfg of this._candidates()) if (await this._try(cfg, samples)) { this.cfg = cfg; this._open(); return; }
+    }
+    if (await this._decodeWhole(samples)) { this.whole = true; return; }
+    this.dead = true;
+    this.error(new Error('bu videonun ses biçimi (' + (this.header.aTrack.codec || '?') + ') bu telefonda çözülemiyor'));
+  }
+  async _decodeWhole(samples) {
+    try {
+      if (this.file.size > FALLBACK_AUDIO_MAX_MB * 1e6) return false;
+      const a = this.header.aTrack, C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const ab = await new C(1, 1, a.audio.sample_rate || 44100).decodeAudioData(await this.file.arrayBuffer());
+      const t0 = samples[0].cts / samples[0].timescale, N = 16384, planes = [];
+      for (let c = 0; c < ab.numberOfChannels; c++) planes.push(ab.getChannelData(c));
+      for (let i = 0; i < ab.length && !this.closed; i += N) {
+        const n = Math.min(N, ab.length - i);
+        this.output({ _planes: planes.map(p => p.subarray(i, i + n)), numberOfFrames: n, numberOfChannels: planes.length,
+          sampleRate: ab.sampleRate, timestamp: Math.round(1e6 * (t0 + i / ab.sampleRate)), close() {} });
+      }
+      return true;
+    } catch (e) { console.warn('yedek ses çözücü', e); return false; }
+  }
+  async feed(samples) {
+    if (!this.ready) await this._init(samples);
+    if (this.dead || this.whole) return;
+    for (const s of samples) {
+      if (this.dec.state !== 'configured') {
+        if (++this.restarts > 200) { this.dead = true; this.error(this.lastErr || new Error('ses çözücü durdu')); return; }
+        this._open();
+      }
+      try { this.dec.decode(this._chunk(s)); } catch (e) { this.lastErr = e; }
+    }
+  }
+  async flush() { if (this.dec?.state === 'configured') await this.dec.flush(); }
+  close() { this.closed = true; try { if (this.dec && this.dec.state !== 'closed') this.dec.close(); } catch (e) {} }
+}
+
 async function analyzeAudio(file, onProgress, signal, tap) {
   const hopMs = CONFIG.silence.hopMs;
   let sampleRate = 0, hopN = 0;
   let acc = 0, accN = 0;
   const rms = [];
-  let decoder = null, aInfo = null;
+  let decoder = null, aInfo = null, decErr = null;
   /* BOŞLUK SİGORTASI (TikTok tekrar dosyaları): ses zaman damgaları
      atlayabilir. RMS saati medya saatine SABİTLENİR — boşluklar sessiz
      örneklerle doldurulur; yoksa boşluktan sonraki tüm kesimler kayar. */
@@ -3247,8 +3343,7 @@ async function analyzeAudio(file, onProgress, signal, tap) {
     onAudioSamples: async samples => {
       if (!aInfo?.aTrack) return;
       if (!decoder) {
-        const desc = audioDescription(aInfo.mp4file, aInfo.aTrack.id);
-        decoder = new AudioDecoder({
+        decoder = new SafeAudioDecoder(aInfo, file, {
           output: ad => {
             if (!sampleRate) { sampleRate = ad.sampleRate; hopN = Math.round(sampleRate * hopMs / 1000); }
             const tSec = ad.timestamp / 1e6 + (aInfo.aShiftSec || 0); // elst ofseti: RMS saati VİDEO saatine oturur
@@ -3273,18 +3368,11 @@ async function analyzeAudio(file, onProgress, signal, tap) {
             if (tap) tap(mono, ad.sampleRate);
             ad.close();
           },
-          error: e => console.warn('ses çöz hatası', e),
+          error: e => { console.warn('ses çöz hatası', e); decErr = e; },
         });
-        decoder.configure({ codec: aInfo.aTrack.codec, sampleRate: aInfo.aTrack.audio.sample_rate, numberOfChannels: aInfo.aTrack.audio.channel_count, description: desc || undefined });
       }
-      for (const s of samples) {
-        decoder.decode(new EncodedAudioChunk({
-          type: 'key',
-          timestamp: Math.round(1e6 * s.cts / s.timescale),
-          duration: Math.round(1e6 * s.duration / s.timescale),
-          data: s.data,
-        }));
-      }
+      await decoder.feed(samples);
+      if (decErr) throw decErr;
     },
   });
   if (decoder) { await decoder.flush().catch(() => {}); }
@@ -5031,17 +5119,20 @@ async function runRender(job) {
         onAudioSamples: async as => {
           if (!aHeader?.aTrack) return;
           if (!adec) {
-            const desc = audioDescription(aHeader.mp4file, aHeader.aTrack.id);
-            adec = new AudioDecoder({
-              output: ad => { pcmQ.push({ t: ad.timestamp / 1e6 + (aHeader && aHeader.aShiftSec || 0), planes: pcmFromAudioData(ad), n: ad.numberOfFrames, sr: ad.sampleRate }); ad.close(); },
-              error: e => { sync.aErr = 'ses çözücü: ' + (e?.message || e); console.warn('adec', e); },
+            adec = new SafeAudioDecoder(aHeader, job.file, {
+              output: ad => {
+                let planes = pcmFromAudioData(ad), n = ad.numberOfFrames;
+                if (ad.sampleRate !== sr) { // HE-AAC başlıkta yarım hız yazar: çıktı hızına çevir
+                  const m = Math.round(n * sr / ad.sampleRate), k = ad.sampleRate / sr;
+                  planes = planes.map(p => { const q = new Float32Array(m); for (let i = 0; i < m; i++) { const x = i * k, j = Math.floor(x), a = p[Math.min(j, n - 1)], b = p[Math.min(j + 1, n - 1)]; q[i] = a + (b - a) * (x - j); } return q; });
+                  n = m;
+                }
+                pcmQ.push({ t: ad.timestamp / 1e6 + (aHeader && aHeader.aShiftSec || 0), planes, n, sr }); ad.close();
+              },
+              error: e => { sync.aErr = 'ses çözücü: ' + (e?.message || e); sync.aDead = true; console.warn('adec', e); },
             });
-            adec.configure({ codec: aHeader.aTrack.codec, sampleRate: aHeader.aTrack.audio.sample_rate, numberOfChannels: aHeader.aTrack.audio.channel_count, description: desc || undefined });
           }
-          for (const s of as) adec.decode(new EncodedAudioChunk({
-            type: 'key', timestamp: Math.round(1e6 * s.cts / s.timescale),
-            duration: Math.round(1e6 * s.duration / s.timescale), data: s.data,
-          }));
+          await adec.feed(as);
           await drainPcm();
         },
       });
@@ -5077,6 +5168,7 @@ async function runRender(job) {
     try { toast(msg, 8000); } catch (e) {}
   } else if (sync.aErr) {
     try { workLog('⚠ ses uyarısı: ' + sync.aErr); } catch (e) {}
+    if (sync.aDead) { try { toast('ÇIKTI SESSİZ — ' + sync.aErr, 8000); } catch (e) {} }
   }
   if (sync.vErr) { // video çözücü hatası sessiz kalmasın — sonun donuk olma sebebi budur
     try { workLog('⚠ video uyarısı: ' + sync.vErr + ' — çıktının sonu eksik olabilir'); } catch (e) {}
