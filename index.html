@@ -31,7 +31,6 @@
   @media (prefers-reduced-motion: reduce){
     .pulse-dot{animation:none!important;}
     .marquee-inner{animation:none!important;}
-    .dock-eq i{animation:none!important;}
   }
 
   .wrap{max-width:1100px;margin:0 auto;width:100%;padding:0 32px;box-sizing:border-box;}
@@ -137,23 +136,9 @@
 
   /* Hero video background */
   .hero-stage{position:relative;overflow:hidden;background:var(--bg);}
-  .hero-video{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity .9s ease;pointer-events:none;}
-  .hero-video.on{opacity:1;}
-  .hero-video iframe{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:0;}
-  .hero-video-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,40,.86),rgba(10,20,40,.74) 55%,var(--bg));}
   .hero{position:relative;z-index:1;}
 
-  /* Music dock */
-  .music-dock{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;align-items:center;gap:2px;background:rgba(17,10,35,.94);border:1px solid var(--border-hi);border-radius:999px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.5);}
-  .music-dock button{border:none;background:transparent;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.05em;padding:9px 13px;border-radius:999px;cursor:pointer;transition:color .15s,background .15s;}
-  .music-dock button:hover{color:var(--cream);}
-  .music-dock button.hot{background:var(--gold);color:var(--bg);font-weight:600;}
-  .dock-eq{display:flex;align-items:flex-end;gap:2px;height:13px;margin:0 4px 0 10px;}
-  .dock-eq i{width:3px;background:var(--gold);height:30%;border-radius:1px;animation:eq 1s ease-in-out infinite;}
-  .dock-eq i:nth-child(2){animation-delay:.18s}
-  .dock-eq i:nth-child(3){animation-delay:.36s}
   @keyframes eq{0%,100%{height:30%}50%{height:100%}}
-  .music-dock[data-state="paused"] .dock-eq i{animation-play-state:paused;height:30%;}
 
   /* Press / on-screen section */
   .press-section{padding:0 32px 64px;}
@@ -176,8 +161,6 @@
     .facets{grid-template-columns:1fr;padding:48px 24px;}
     .press-grid{grid-template-columns:1fr;}
     .press-section{padding-left:24px;padding-right:24px;}
-    .music-dock{right:12px;bottom:12px;}
-    .music-dock button{font-size:11px;padding:8px 10px;}
     .about-grid{grid-template-columns:1fr;gap:32px;}
     .facts-grid{grid-template-columns:1fr 1fr;}
     .expertise-grid{grid-template-columns:1fr;}
@@ -320,11 +303,11 @@ body{background:#0a1428 !important;
 /* Blueprint teması: mevcut sayfanın düzenine dokunmaz, üstüne giyer */
 :root{--bg:#083a78;--card:#0b4389;--card2:#0b4389;--border:rgba(159,232,255,.55);--border-hi:#9fe8ff;--gold:#fff;--cream:#fff;--muted:#fff;--label:#fff;--dim:#fff;--red:#ff2c55;--golge:#052c5c;color-scheme:dark}
 html{scroll-padding-top:20px}
-.tiktok-card,.facet-card,.qfs-card,.lang-toggle button,.music-dock button{transition:none}
+.tiktok-card,.facet-card,.qfs-card,.lang-toggle button{transition:none}
 body{font-family:Arimo,Arial,sans-serif;overflow-x:clip;background-color:#083a78!important;background-attachment:scroll!important;
  background-image:linear-gradient(rgba(205,235,255,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(205,235,255,.3) 1px,transparent 1px),linear-gradient(rgba(205,235,255,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(205,235,255,.1) 1px,transparent 1px)!important}
 h1,h2,h3{font-family:Arimo,Arial,sans-serif}
-.mono,.lang-toggle button,.music-dock button,.yq-badge{font-family:Cousine,Consolas,monospace;font-weight:700}
+.mono,.lang-toggle button,.yq-badge{font-family:Cousine,Consolas,monospace;font-weight:700}
 .site-nav{background:var(--card);border-bottom:3px solid var(--border-hi)}
 .brand{color:#fff;font-size:15px}
 .nav-links{font-size:15px}.nav-links a{color:#fff;padding:8px 0}.nav-links a:hover{color:var(--gold)}
@@ -334,7 +317,6 @@ h1,h2,h3{font-family:Arimo,Arial,sans-serif}
 /* büyük yazılar: sarı, sert gölge */
 .hero h1,.section-title,.tiktok-title{color:var(--gold);font-weight:700;letter-spacing:-.045em;line-height:1;-webkit-text-stroke:.1em var(--golge);paint-order:stroke fill;text-shadow:.08em .08em 0 var(--golge)}
 .hero-stage{background:radial-gradient(circle at 74% 50%,rgba(255,255,255,.26),transparent 36%),radial-gradient(ellipse at 34% 50%,rgba(255,255,255,.07) 25%,rgba(3,26,58,.45) 100%)}
-.hero-video-scrim{background:linear-gradient(180deg,rgba(8,58,120,.86),rgba(8,58,120,.74) 55%,#083a78)}
 .lede{color:#fff}
 .eyebrow,.section-label{align-self:flex-start;display:inline-block;background:var(--red);color:#fff;font-size:16px;padding:9px 18px;border-radius:5px;transform:rotate(-2deg);box-shadow:5px 5px 0 var(--golge)}
 .section-label{margin-bottom:20px}
@@ -398,8 +380,6 @@ h1,h2,h3{font-family:Arimo,Arial,sans-serif}
 .footer-email{font-size:clamp(17px,2.2vw,24px);text-decoration:underline;text-underline-offset:5px}
 .footer-links{font-size:16px}.footer-links a{padding:8px 0}
 .footer-copy{font-size:14px}
-.music-dock{left:18px;right:auto;border-radius:5px;background:var(--card);border:2px solid var(--border-hi);box-shadow:4px 4px 0 rgba(4,36,78,.7)}
-.music-dock button{border-radius:3px;font-size:14px;color:#fff}
 #rawcutFab{background:var(--card)!important;color:var(--gold)!important;border:2px solid var(--gold)!important;border-radius:5px!important;box-shadow:4px 4px 0 rgba(4,36,78,.7)!important;font-family:Cousine,Consolas,monospace!important;font-weight:700!important}
 a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
 @media(max-width:820px){
@@ -426,7 +406,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
   <a class="brand mono" href="#ust">CANSU BİLGEBAY</a>
   <div class="nav-right">
     <a class="hk-ac mono" href="#hakkimda" aria-haspopup="dialog" data-tr="HAKKIMDA" data-en="ABOUT">HAKKIMDA</a>
-    <div class="music-dock" id="dock" data-state="ready"><button id="dockPlay" type="button">&#9654; MÜZİK</button></div>
     <div class="lang-toggle mono" role="group" aria-label="Dil / Language">
       <button type="button" data-lang-btn="tr" class="active" aria-pressed="true">TR</button>
       <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
@@ -435,7 +414,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
 </header>
 
 <div class="hero-stage" id="ust">
-  <div class="hero-video" id="heroVideo" aria-hidden="true"><div id="ytBg"></div><div class="hero-video-scrim"></div></div>
   <section class="hero wrap">
     <div class="hero-copy"><span class="etiket" data-tr="KOMEDYEN ŞOV sahnende olsun!" data-en="Bring KOMEDYEN ŞOV to your stage!">KOMEDYEN ŞOV sahnende olsun!</span>
       <h1 lang="tr">Cansu<br>Bilgebay</h1>
@@ -689,52 +667,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
     btn.addEventListener('click', function(){ applyLang(btn.getAttribute('data-lang-btn')); });
   });
 })();
-
-/* Music background — simple iframe inject on user click */
-(function(){
-  var dock    = document.getElementById('dock');
-  var btn     = document.getElementById('dockPlay');
-  var stage   = document.getElementById('heroVideo');
-  var bg      = document.getElementById('ytBg');
-  var loaded  = false;
-  var visible = true;
-
-  function size(){
-    var f = bg.querySelector('iframe');
-    if(!f) return;
-    var w = stage.offsetWidth, h = stage.offsetHeight;
-    var tw = Math.max(w, h * 16/9);
-    var th = Math.max(h, w * 9/16);
-    f.style.cssText = 'position:absolute;pointer-events:none;border:0;'
-      + 'width:' + tw + 'px;height:' + th + 'px;'
-      + 'top:'  + ((h - th) / 2) + 'px;'
-      + 'left:' + ((w - tw) / 2) + 'px;';
-  }
-
-  btn.addEventListener('click', function(){
-    if(!loaded){
-      var f = document.createElement('iframe');
-      f.setAttribute('allow','autoplay; encrypted-media');
-      f.src = 'https://www.youtube.com/embed/hdCMMSBOnx8'
-            + '?autoplay=1&mute=1&loop=1&playlist=hdCMMSBOnx8'
-            + '&controls=0&rel=0&playsinline=1&iv_load_policy=3';
-      bg.appendChild(f);
-      stage.classList.add('on');
-      size();
-      window.addEventListener('resize', size);
-      loaded = true;
-      dock.dataset.state = 'playing';
-      btn.textContent = '⏸ MÜZİK';
-      btn.classList.add('hot');
-      return;
-    }
-    visible = !visible;
-    stage.style.opacity = visible ? '1' : '0.08';
-    dock.dataset.state  = visible ? 'playing' : 'paused';
-    btn.textContent     = visible ? '⏸ MÜZİK' : '▶ MÜZİK';
-    btn.classList.toggle('hot', visible);
-  });
-})();
 </script>
 
 
@@ -751,11 +683,11 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
 /* Blueprint teması: mevcut sayfanın düzenine dokunmaz, üstüne giyer */
 :root{--bg:#083a78;--card:#0b4389;--card2:#0b4389;--border:rgba(159,232,255,.55);--border-hi:#9fe8ff;--gold:#fff;--cream:#fff;--muted:#fff;--label:#fff;--dim:#fff;--red:#ff2c55;--golge:#052c5c;color-scheme:dark}
 html{scroll-padding-top:20px}
-.tiktok-card,.facet-card,.qfs-card,.lang-toggle button,.music-dock button{transition:none}
+.tiktok-card,.facet-card,.qfs-card,.lang-toggle button{transition:none}
 body{font-family:Arimo,Arial,sans-serif;overflow-x:clip;background-color:#083a78!important;background-attachment:scroll!important;
  background-image:linear-gradient(rgba(205,235,255,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(205,235,255,.3) 1px,transparent 1px),linear-gradient(rgba(205,235,255,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(205,235,255,.1) 1px,transparent 1px)!important}
 h1,h2,h3{font-family:Arimo,Arial,sans-serif}
-.mono,.lang-toggle button,.music-dock button,.yq-badge{font-family:Cousine,Consolas,monospace;font-weight:700}
+.mono,.lang-toggle button,.yq-badge{font-family:Cousine,Consolas,monospace;font-weight:700}
 .site-nav{background:var(--card);border-bottom:3px solid var(--border-hi)}
 .brand{color:#fff;font-size:15px}
 .nav-links{font-size:15px}.nav-links a{color:#fff;padding:8px 0}.nav-links a:hover{color:var(--gold)}
@@ -765,7 +697,6 @@ h1,h2,h3{font-family:Arimo,Arial,sans-serif}
 /* büyük yazılar: sarı, sert gölge */
 .hero h1,.section-title,.tiktok-title{color:var(--gold);font-weight:700;letter-spacing:-.045em;line-height:1;-webkit-text-stroke:.1em var(--golge);paint-order:stroke fill;text-shadow:.08em .08em 0 var(--golge)}
 .hero-stage{background:radial-gradient(circle at 74% 50%,rgba(255,255,255,.26),transparent 36%),radial-gradient(ellipse at 34% 50%,rgba(255,255,255,.07) 25%,rgba(3,26,58,.45) 100%)}
-.hero-video-scrim{background:linear-gradient(180deg,rgba(8,58,120,.86),rgba(8,58,120,.74) 55%,#083a78)}
 .lede{color:#fff}
 .eyebrow,.section-label{align-self:flex-start;display:inline-block;background:var(--red);color:#fff;font-size:16px;padding:9px 18px;border-radius:5px;transform:rotate(-2deg);box-shadow:5px 5px 0 var(--golge)}
 .section-label{margin-bottom:20px}
@@ -829,8 +760,6 @@ h1,h2,h3{font-family:Arimo,Arial,sans-serif}
 .footer-email{font-size:clamp(17px,2.2vw,24px);text-decoration:underline;text-underline-offset:5px}
 .footer-links{font-size:16px}.footer-links a{padding:8px 0}
 .footer-copy{font-size:14px}
-.music-dock{left:18px;right:auto;border-radius:5px;background:var(--card);border:2px solid var(--border-hi);box-shadow:4px 4px 0 rgba(4,36,78,.7)}
-.music-dock button{border-radius:3px;font-size:14px;color:#fff}
 #rawcutFab{background:var(--card)!important;color:var(--gold)!important;border:2px solid var(--gold)!important;border-radius:5px!important;box-shadow:4px 4px 0 rgba(4,36,78,.7)!important;font-family:Cousine,Consolas,monospace!important;font-weight:700!important}
 a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
 @media(max-width:820px){
@@ -854,8 +783,6 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
 /* sade düzen: giriş + büyük başlıklar, detay tıklayınca */
 .site-nav{padding:12px 32px;flex-wrap:nowrap}
 .brand{color:#fff;font-size:16px;padding:10px 0}
-.music-dock{position:static;box-shadow:none;padding:3px}
-.music-dock button{padding:8px 12px}
 .hero{padding-block:48px 56px;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
 .hero h1{font-size:clamp(52px,8.6vw,108px)}
 .hero-photo{max-width:400px}
@@ -886,7 +813,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold)}
 .sahne-ic .quote-attr{margin-bottom:22px}
 .ic .timeline-row:first-child{border-top:0;padding-top:0}
 @media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr);padding-block:36px 44px;gap:32px}.hero-photo{order:0;max-width:330px;justify-self:start}.sahne-ic{grid-template-columns:minmax(0,1fr)}.sahne-ic>img{max-width:280px}}
-@media(max-width:560px){.site-nav{padding:10px 20px}.brand{font-size:14px}.nav-right{gap:8px}.music-dock button,.lang-toggle button{font-size:13px;padding:8px 9px}.hero h1{font-size:17vw}.basliklar summary,.satir{padding:18px 52px 20px 0}.basliklar h2{font-size:9.2vw}.basliklar summary::before,.basliklar summary::after{width:28px;height:5px;right:4px}.satir::after{font-size:36px}.ic>.facet-body,.sahne-ic .facet-body{font-size:18px}}
+@media(max-width:560px){.site-nav{padding:10px 20px}.brand{font-size:14px}.nav-right{gap:8px}.lang-toggle button{font-size:13px;padding:8px 9px}.hero h1{font-size:17vw}.basliklar summary,.satir{padding:18px 52px 20px 0}.basliklar h2{font-size:9.2vw}.basliklar summary::before,.basliklar summary::after{width:28px;height:5px;right:4px}.satir::after{font-size:36px}.ic>.facet-body,.sahne-ic .facet-body{font-size:18px}}
 
 /* baslik zaten yukarida, kartta tekrar yazmasin */
 .basliklar .tiktok-title{display:none}
