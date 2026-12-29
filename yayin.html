@@ -27,7 +27,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}label.b:focus-
 <script>
 'use strict';
 const $=q=>document.querySelector(q),P=['TikTok','Instagram','YouTube'],GUN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-let db,plan=null,var_=new Set,sec=null,dosya=null,url=null,sira=0,bekle=false;
+let db,plan=null,var_=new Set,sec=null,dosya=null,url=null,sira=0,bekle=false,hata='',inen='',yuzde=0,mesgul=false;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const dug=(x,c,f)=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
 const not=x=>{const n=$('#not');n.textContent=x;n.classList.add('v');clearTimeout(not.t);not.t=setTimeout(()=>n.classList.remove('v'),2600)};
@@ -40,6 +40,41 @@ const yapildi=(i,p)=>!!bitti()[an(plan.isler[i].dosya,p)];
 const tarih=(o,p)=>new Date(o.tarih[p]+'T'+o.saat[p]+':00');
 const gunyaz=t=>{const d=new Date(t+'T12:00:00');return d.getDate()+' '+AY[d.getMonth()]+' '+GUN[d.getDay()]};
 function siradaki(){let a=null;plan.isler.forEach((o,i)=>P.forEach(p=>{if(o.tarih[p]&&!yapildi(i,p)&&(!a||tarih(o,p)<tarih(plan.isler[a.i],a.p)))a={i,p}}));return a}
+// DRIVE: adres sonundaki #k=<anahtar>&f=<klasor> ile acilir. Anahtar ve klasor bu sayfanin kaynaginda DURMAZ.
+// Klasorun icinde her hafta icin bir klasor (HAFTA-yyyy-aa-gg): PLAN.json + videolar.
+const API=window.YAYIN_API||'https://www.googleapis.com/drive/v3/files';
+const ayar=(()=>{const q=new URLSearchParams(location.hash.slice(1)),k=q.get('k'),f=q.get('f');if(k&&f)localStorage.setItem('drive',JSON.stringify({k,f}));return JSON.parse(localStorage.getItem('drive')||'null')})();
+async function liste(f){let a=[],t='';do{const r=await fetch(API+'?'+new URLSearchParams({q:"'"+f+"' in parents and trashed=false",fields:'nextPageToken,files(id,name,size)',pageSize:'200',key:ayar.k,...(t?{pageToken:t}:{})}));if(!r.ok)throw Error('liste '+r.status);const j=await r.json();a=a.concat(j.files);t=j.nextPageToken||''}while(t);return a}
+const ham=id=>fetch(API+'/'+id+'?'+new URLSearchParams({alt:'media',key:ayar.k})).then(r=>{if(!r.ok)throw Error('dosya '+r.status);return r});
+const haftaBitti=y=>{const b=JSON.parse(localStorage.getItem('bitti:'+y.hafta)||'{}');return y.isler.every(o=>P.every(p=>!o.tarih[p]||b[an(o.dosya,p)]))};
+async function esitle(){
+  const h=(await liste(ayar.f)).map(x=>({id:x.id,t:(x.name.match(/^HAFTA-(\d{4}-\d\d-\d\d)$/)||[])[1]})).filter(x=>x.t).sort((a,b)=>a.t<b.t?-1:1);
+  if(!h.length)throw Error('hafta yok');
+  const d=new Date,bug=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  let n=Math.max(0,h.filter(x=>x.t<=bug).length-1),y;
+  for(;;n++){const l=await liste(h[n].id),pj=l.find(x=>x.name==='PLAN.json');if(!pj)throw Error('plan yok');
+    y=await(await ham(pj.id)).json();y.id=Object.fromEntries(l.map(x=>[x.name,[x.id,+x.size||0]]));if(!haftaBitti(y)||n===h.length-1)break}
+  if(plan&&plan.hafta!==y.hafta)sec=null;
+  const g=new Set(y.isler.map(o=>o.dosya));for(const k of await adlar())if(k!=='plan'&&!g.has(k))await sil(k);
+  await koy('plan',y);plan=y;var_=new Set(await adlar())}
+async function indir(o){
+  const [id,boy]=(plan.id||{})[o.dosya]||[];if(!id)throw Error('video yok');inen=o.dosya;yuzde=0;
+  const r=await ham(id),c=[],ok=r.body.getReader();let n=0;
+  for(;;){const {done,value}=await ok.read();if(done)break;c.push(value);n+=value.length;yuzde=boy?Math.floor(n/boy*100):0;const e=$('#iler');if(e&&e.dataset.d===o.dosya)e.textContent='Video geliyor: %'+yuzde}
+  if(boy&&n!==boy)throw Error('eksik');
+  await koy(o.dosya,new Blob(c,{type:'video/mp4'}));var_.add(o.dosya);inen=''}
+// siradaki 6 paylasimin videosu hazir durur; paylasilanin videosu telefondan silinir
+async function getir(){
+  if(!ayar||!plan||mesgul)return;mesgul=true;
+  try{for(;;){
+    const l=[];plan.isler.forEach((o,i)=>P.forEach(p=>o.tarih[p]&&!yapildi(i,p)&&l.push({o,p})));l.sort((a,b)=>tarih(a.o,a.p)-tarih(b.o,b.p));
+    const s=sec&&plan.isler[sec.i],ist=[...(s?[s]:[]),...l.slice(0,6).map(x=>x.o)],lazim=new Set(l.map(x=>x.o.dosya));if(s)lazim.add(s.dosya);
+    for(const k of [...var_])if(k!=='plan'&&!lazim.has(k)){await sil(k);var_.delete(k)}
+    const o=ist.find(x=>!var_.has(x.dosya));if(!o)break;
+    await indir(o);const a=sec||siradaki();if(a&&plan.isler[a.i].dosya===o.dosya)ciz()}
+    hata=''}
+  catch(e){hata=e&&e.name==='QuotaExceededError'?'Telefonda yer yok.':'Video gelmedi, internete bak.';const a=sec||siradaki();if(a&&!var_.has(plan.isler[a.i].dosya))ciz()}
+  finally{mesgul=false;inen=''}}
 async function yukle(fs){
   fs=[...fs];if(!fs.length)return;let n=0;
   try{
@@ -63,6 +98,7 @@ async function paylas(o,p){
   try{await navigator.share({files:[f]});bekle=true;ciz()}catch(e){if(e.name!=='AbortError')not('Açılmadı, tekrar bas')}}
 async function ciz(){
   const no=++sira,m=$('#m');
+  if(!plan&&ayar){const k=el('div','kart');k.append(el('h2','',hata||'Hafta geliyor...'));if(hata)k.append(dug('Tekrar dene','ana',basla));m.replaceChildren(k);return}
   if(!plan){const k=el('div','kart');k.append(el('h2','','Haftanın klasörünü seç'),el('p','','Aşağıya bas, Dosyalar\'dan Google Drive\'daki hafta klasörünü aç, içindekilerin hepsini seç.'),secici('Dosyaları seç','ana'));m.replaceChildren(k);return}
   const s=sec||siradaki(),y=document.createDocumentFragment();
   if(!s){const k=el('div','kart');k.append(el('h2','','Hafta bitti 💀'),el('p','','Hepsi paylaşıldı.'));y.append(k)}
@@ -72,8 +108,9 @@ async function ciz(){
     k.append(el('div','zaman',(gec?'Vakti geldi: ':'')+gunyaz(o.tarih[s.p])+' '+o.saat[s.p]+' '+s.p),el('h2','',o.baslik));
     if(b){const v=el('video');v.src=url=URL.createObjectURL(b);v.controls=true;v.playsInline=true;v.preload='metadata';k.append(v)}
     if(yapildi(s.i,s.p))k.append(el('p','',s.p+': paylaşıldı.'),dug('Geri al','kucuk',()=>{isaret(s.i,s.p,false);bekle=false;ciz()}));
+    else if(!b&&ayar){const e=el('p','',hata||'Video geliyor'+(inen===o.dosya?': %'+yuzde:'...'));if(!hata){e.id='iler';e.dataset.d=o.dosya}k.append(e);if(hata)k.append(dug('Tekrar dene','ana',()=>{hata='';ciz();getir()}));else getir()}
     else if(!b)k.append(el('p','','Bu video telefonda yok.'),secici('Videoyu seç','ana'));
-    else if(bekle)k.append(el('p','',s.p+' tarafında paylaştın mı?'),dug('Paylaştım','tamam',()=>{isaret(s.i,s.p,true);bekle=false;sec=null;ciz();scrollTo(0,0)}),dug('Olmadı, tekrar','kucuk',()=>{bekle=false;ciz()}));
+    else if(bekle)k.append(el('p','',s.p+' tarafında paylaştın mı?'),dug('Paylaştım','tamam',()=>{isaret(s.i,s.p,true);bekle=false;sec=null;ciz();scrollTo(0,0);getir()}),dug('Olmadı, tekrar','kucuk',()=>{bekle=false;ciz()}));
     else k.append(dug(s.p+' için paylaş','ana',()=>paylas(o,s.p)),el('p','','Açıklama kopyalanır. Açılan listeden '+s.p+' seç, açıklamaya yapıştır.'));
     if(s.p==='YouTube')k.append(dug('Başlığı kopyala','',()=>kopya(o.yt_baslik,'Başlık kopyalandı')));
     k.append(dug('Açıklamayı kopyala','',()=>kopya(o.metin[s.p],'Açıklama kopyalandı')),el('div','metin',(s.p==='YouTube'?o.yt_baslik+'\n\n':'')+o.metin[s.p]));
@@ -82,6 +119,8 @@ async function ciz(){
   for(const {o,i,p} of l){if(o.tarih[p]!==g){g=o.tarih[p];y.append(el('h3','',gunyaz(g)))}
     const t=yapildi(i,p),d=dug('','post'+(t?' tamam':'')+(s&&s.i===i&&s.p===p?' secili':''),()=>{sec={i,p};bekle=false;ciz();scrollTo(0,0)});
     d.append(el('b','',(t?'✓ ':'')+o.saat[p]+' '+p),el('span','',o.baslik));y.append(d)}
-  y.append(secici('Yeni hafta yükle','kucuk'));m.replaceChildren(y)}
-(async()=>{try{db=await ac();plan=await al('plan')||null;var_=new Set(await adlar())}catch(e){not('Depolama açılamadı. Özel sekmede açma.')}ciz()})();
+  if(!ayar)y.append(secici('Yeni hafta yükle','kucuk'));m.replaceChildren(y)}
+async function basla(){hata='';if(!plan)ciz();try{await esitle()}catch(e){if(!plan){hata='Bağlanamadı, internete bak.';ciz();return}}if(!bekle)ciz();getir()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ayar&&db&&!bekle&&!mesgul)getir()});
+(async()=>{try{db=await ac();plan=await al('plan')||null;var_=new Set(await adlar())}catch(e){not('Depolama açılamadı. Özel sekmede açma.')}ciz();if(ayar&&db)basla()})();
 </script></body></html>
