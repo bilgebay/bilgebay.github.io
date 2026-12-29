@@ -6447,6 +6447,11 @@ async function startWork(maxOutSec) {
   if (!APP.src || APP.working) return; // çift dokunuş iki render başlatmasın
   const S = currentSettings();
   if (!S.outV && !S.outH) { toast('En az bir çıktı türü seç'); return; }
+  // SESSİZ DOSYA ÜRETME: ses kodlayıcısı olmayan tarayıcıda (iOS 26 öncesi) baştan dur, sebebini söyle
+  if (APP.src.hasAudio && !CAPS.audioEnc) {
+    alert('Bu tarayıcı ses kaydedemiyor, video sessiz çıkardı. O yüzden başlatmadım.\n\niPhone: Ayarlar > Genel > Yazılım Güncelleme ile iOS 26 veya üstüne geç. Ya da bilgisayarda Chrome ile aç.');
+    return;
+  }
   APP.working = true;
   APP.abort = new AbortController();
   showScreen('scr-work');
