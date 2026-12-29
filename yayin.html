@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Yayın"><meta name="theme-color" content="#061A33">
+<link rel="apple-touch-icon" href="yayin-ikon.png"><title>Yayın</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#061A33 linear-gradient(#0d2a4d 1px,transparent 1px) 0 0/28px 28px;color:#fff;font:17px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;padding:calc(18px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));max-width:560px;margin:auto;min-height:100vh}
+h1{font-size:26px;letter-spacing:-.4px}h2{font-size:24px;line-height:1.2}h3{font-size:16px;color:#9fd8ea;margin:22px 0 8px}
+p{color:#c6d6ea}.kart{background:#0b2547;border:1px solid #2a5688;border-radius:18px;padding:16px;margin-top:14px}
+video{width:100%;height:38vh;object-fit:contain;background:#03101f;border-radius:12px;display:block;margin:12px 0}
+button,label.b{display:block;width:100%;min-height:54px;border:0;border-radius:14px;font:600 18px/1.2 inherit;font-family:inherit;padding:15px;text-align:center;margin-top:10px;cursor:pointer;color:#fff;background:#17406f}
+.ana{background:#FF2C55!important}.tamam{background:#137a52!important}button:disabled{opacity:.5}
+.zaman{color:#FEE066;font-weight:600;font-size:16px}.metin{white-space:pre-wrap;background:#061A33;border-radius:12px;padding:12px;font-size:15px;color:#dfe9f5;margin-top:10px;user-select:text;-webkit-user-select:text}
+.satir{padding:12px 0;border-top:1px solid #1d4270}.satir b{display:block;margin-bottom:8px}
+.cipler{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cipler button{margin:0;min-height:48px;font-size:14px;padding:6px;line-height:1.25}
+.cipler small{display:block;font-weight:400;opacity:.85}.secili{outline:2px solid #22d3ee}
+.post{text-align:left;margin-top:8px;padding:12px 14px}.post b,.post span{display:block}.post span{font-weight:400;font-size:16px;margin-top:3px}
+.kucuk{background:none;border:1px solid #2a5688;font-weight:500;font-size:16px}
+#not{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));background:#fff;color:#061A33;border-radius:14px;padding:14px;text-align:center;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}#not.v{opacity:1}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}label.b:focus-within{outline:2px solid #22d3ee}
+</style></head><body>
+<h1>Yayın</h1><main id="m" aria-live="off"></main><div id="not" role="status"></div>
+<script>
+'use strict';
+const $=q=>document.querySelector(q),P=['TikTok','Instagram','YouTube'],GUN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+let db,plan=null,var_=new Set,sec=null,dosya=null,url=null,sira=0,bekle=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const dug=(x,c,f)=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
+const not=x=>{const n=$('#not');n.textContent=x;n.classList.add('v');clearTimeout(not.t);not.t=setTimeout(()=>n.classList.remove('v'),2600)};
+const ac=()=>new Promise((r,j)=>{const q=indexedDB.open('yayin',1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+const is=(m,f)=>new Promise((r,j)=>{const t=db.transaction('d',m),q=f(t.objectStore('d'));t.oncomplete=()=>r(q&&q.result);t.onerror=t.onabort=()=>j(t.error)});
+const al=k=>is('readonly',s=>s.get(k)),koy=(k,v)=>is('readwrite',s=>s.put(v,k)),sil=k=>is('readwrite',s=>s.delete(k)),adlar=()=>is('readonly',s=>s.getAllKeys());
+const bk=()=>'bitti:'+plan.hafta,bitti=()=>JSON.parse(localStorage.getItem(bk())||'{}'),an=(i,p)=>i+'|'+p;
+const isaret=(i,p,v)=>{const b=bitti();if(v)b[an(plan.isler[i].dosya,p)]=1;else delete b[an(plan.isler[i].dosya,p)];localStorage.setItem(bk(),JSON.stringify(b))};
+const yapildi=(i,p)=>!!bitti()[an(plan.isler[i].dosya,p)];
+const tarih=(o,p)=>new Date(o.tarih[p]+'T'+o.saat[p]+':00');
+const gunyaz=t=>{const d=new Date(t+'T12:00:00');return d.getDate()+' '+AY[d.getMonth()]+' '+GUN[d.getDay()]};
+function siradaki(){let a=null;plan.isler.forEach((o,i)=>P.forEach(p=>{if(o.tarih[p]&&!yapildi(i,p)&&(!a||tarih(o,p)<tarih(plan.isler[a.i],a.p)))a={i,p}}));return a}
+async function yukle(fs){
+  fs=[...fs];if(!fs.length)return;let n=0;
+  try{
+    const pj=fs.find(f=>/\.json$/i.test(f.name));
+    if(pj){const y=JSON.parse(await pj.text());if(!y.hafta||!Array.isArray(y.isler))throw Error('plan');
+      const gerek=new Set(y.isler.map(o=>o.dosya));for(const k of await adlar())if(k!=='plan'&&!gerek.has(k))await sil(k);
+      await koy('plan',y);plan=y;sec=null}
+    if(!plan){not('PLAN.json dosyasını da seç');return}
+    const ad=new Set(plan.isler.map(o=>o.dosya));
+    for(const f of fs)if(ad.has(f.name)){not('Alınıyor: '+(++n));await koy(f.name,new Blob([await f.arrayBuffer()],{type:'video/mp4'}))}
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    not(n?n+' video alındı':'Plan alındı, videoları da seç')
+  }catch(e){not(e&&e.name==='QuotaExceededError'?'Telefonda yer yok':'Dosya okunamadı, tekrar dene')}
+  var_=new Set(await adlar());ciz()}
+function secici(x,c){const l=el('label','b '+c,x),i=el('input');i.type='file';i.multiple=true;i.accept='video/mp4,application/json,.json,.mp4';i.onchange=()=>yukle(i.files);l.append(i);return l}
+async function kopya(x,m){try{await navigator.clipboard.writeText(x);if(m)not(m);return true}catch(e){if(m)not('Kopyalanmadı, metne basılı tut');return false}}
+async function paylas(o,p){
+  const f=new File([dosya],o.dosya,{type:'video/mp4'});
+  if(!navigator.canShare||!navigator.canShare({files:[f]})){not('Bu tarayıcı video paylaşamıyor, iPhone Safari ile aç');return}
+  kopya(o.metin[p]);
+  try{await navigator.share({files:[f]});bekle=true;ciz()}catch(e){if(e.name!=='AbortError')not('Açılmadı, tekrar bas')}}
+async function ciz(){
+  const no=++sira,m=$('#m');
+  if(!plan){const k=el('div','kart');k.append(el('h2','','Haftanın klasörünü seç'),el('p','','Aşağıya bas, Dosyalar\'dan Google Drive\'daki hafta klasörünü aç, içindekilerin hepsini seç.'),secici('Dosyaları seç','ana'));m.replaceChildren(k);return}
+  const s=sec||siradaki(),y=document.createDocumentFragment();
+  if(!s){const k=el('div','kart');k.append(el('h2','','Hafta bitti 💀'),el('p','','Hepsi paylaşıldı.'));y.append(k)}
+  else{const o=plan.isler[s.i],k=el('div','kart'),b=var_.has(o.dosya)?await al(o.dosya):null;if(no!==sira)return;
+    dosya=b;if(url)URL.revokeObjectURL(url);url=null;
+    const gec=tarih(o,s.p)<=new Date;
+    k.append(el('div','zaman',(gec?'Vakti geldi: ':'')+gunyaz(o.tarih[s.p])+' '+o.saat[s.p]+' '+s.p),el('h2','',o.baslik));
+    if(b){const v=el('video');v.src=url=URL.createObjectURL(b);v.controls=true;v.playsInline=true;v.preload='metadata';k.append(v)}
+    if(yapildi(s.i,s.p))k.append(el('p','',s.p+': paylaşıldı.'),dug('Geri al','kucuk',()=>{isaret(s.i,s.p,false);bekle=false;ciz()}));
+    else if(!b)k.append(el('p','','Bu video telefonda yok.'),secici('Videoyu seç','ana'));
+    else if(bekle)k.append(el('p','',s.p+' tarafında paylaştın mı?'),dug('Paylaştım','tamam',()=>{isaret(s.i,s.p,true);bekle=false;sec=null;ciz();scrollTo(0,0)}),dug('Olmadı, tekrar','kucuk',()=>{bekle=false;ciz()}));
+    else k.append(dug(s.p+' için paylaş','ana',()=>paylas(o,s.p)),el('p','','Açıklama kopyalanır. Açılan listeden '+s.p+' seç, açıklamaya yapıştır.'));
+    if(s.p==='YouTube')k.append(dug('Başlığı kopyala','',()=>kopya(o.yt_baslik,'Başlık kopyalandı')));
+    k.append(dug('Açıklamayı kopyala','',()=>kopya(o.metin[s.p],'Açıklama kopyalandı')),el('div','metin',(s.p==='YouTube'?o.yt_baslik+'\n\n':'')+o.metin[s.p]));
+    if(sec)k.append(dug('Sıradakine dön','kucuk',()=>{sec=null;bekle=false;ciz()}));y.append(k)}
+  let g='';const l=[];plan.isler.forEach((o,i)=>P.forEach(p=>o.tarih[p]&&l.push({o,i,p})));l.sort((a,b)=>tarih(a.o,a.p)-tarih(b.o,b.p));
+  for(const {o,i,p} of l){if(o.tarih[p]!==g){g=o.tarih[p];y.append(el('h3','',gunyaz(g)))}
+    const t=yapildi(i,p),d=dug('','post'+(t?' tamam':'')+(s&&s.i===i&&s.p===p?' secili':''),()=>{sec={i,p};bekle=false;ciz();scrollTo(0,0)});
+    d.append(el('b','',(t?'✓ ':'')+o.saat[p]+' '+p),el('span','',o.baslik));y.append(d)}
+  y.append(secici('Yeni hafta yükle','kucuk'));m.replaceChildren(y)}
+(async()=>{try{db=await ac();plan=await al('plan')||null;var_=new Set(await adlar())}catch(e){not('Depolama açılamadı. Özel sekmede açma.')}ciz()})();
+</script></body></html>
